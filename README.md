@@ -1,30 +1,49 @@
 # Serverless File Storage Application (Google Drive Clone)
 
-This project builds a highly scalable, fully serverless file storage application (a Google Drive clone) using AWS best practices.
+A scalable file-storage web application built on AWS serverless services: users upload and manage files through a lightweight Flask interface, files land in Amazon S3, and metadata is processed asynchronously so uploads never block on database writes.
 
-## Technical Architecture Overview
+![Application Screenshot](Screenshot%20From%202026-09-09%2017-36-24.png)
+
+## Architecture
+
+```
+Browser --> Flask UI (EC2) --> API Gateway --> Lambda --> S3 (files)
+                                                    |
+                                          S3 event notification
+                                                    |
+                                                    v
+                                              Amazon SQS
+                                                    |
+                                                    v
+                                          Lambda --> DynamoDB (metadata)
+```
 
 | Layer | Service | Purpose |
 |---|---|---|
-| Storage | **Amazon S3** | Secure file storage |
-| Database | **Amazon DynamoDB** | Fast metadata lookups |
-| Messaging | **Amazon SQS** | Decoupling storage events from processing |
-| Compute | **AWS Lambda** | Serverless backend logic |
-| Routing | **Amazon API Gateway** | RESTful API routing and rate-limiting |
-| Frontend | **Amazon EC2** | Hosting a lightweight Python Flask web interface |
+| Frontend | **Amazon EC2** | Hosts the Python Flask web interface |
+| API | **Amazon API Gateway** | REST routing, secured with API keys and usage plans |
+| Compute | **AWS Lambda** | Handles API requests and background processing |
+| Storage | **Amazon S3** | Durable file storage with event notifications on upload |
+| Messaging | **Amazon SQS** | Decouples upload events from metadata processing so no event is lost |
+| Database | **Amazon DynamoDB** | Fast file-metadata lookups |
+
+## How it works
+
+1. A user uploads a file through the Flask interface; the request goes through API Gateway (API key + usage plan protect the backend from abuse) to Lambda, which stores the file in S3.
+2. S3 fires an event notification into an SQS queue.
+3. A second Lambda consumes the queue and writes the file's metadata to DynamoDB — asynchronously, so a slow database write never delays or loses an upload.
+4. Listing and retrieving files reads metadata from DynamoDB and the objects from S3.
+
+## Key concepts demonstrated
+
+- **Event-driven decoupling** — S3 events → SQS → Lambda, so storage and metadata processing scale and fail independently
+- **Serverless backend** — Lambda for both synchronous API handling and asynchronous background work
+- **API protection** — API Gateway API keys and usage plans for rate limiting
+- **Right tool per layer** — S3 for objects, DynamoDB for metadata, EC2 only where a persistent web UI is needed
+
+## Skills demonstrated
+
+Amazon S3, AWS Lambda, Amazon SQS, Amazon DynamoDB, Amazon API Gateway, Amazon EC2, Python/Flask, and event-driven architecture design.
 
 ---
-
-## 🎉 Congratulations, Cloud Architect!
-
-You have successfully built a highly scalable File Storage (Drive Clone) application on AWS.
-
-By leveraging event-driven architecture, you have deployed an application that scales automatically, securely decouples storage from database processing, and provides a lightweight web interface for users.
-
-## What You Have Mastered
-
-- **Object Storage** — You configured an Amazon S3 bucket with event notifications to trigger downstream processes.
-- **Asynchronous Messaging** — You utilized Amazon SQS to decouple S3 upload events from your DynamoDB metadata updates, ensuring no events are lost.
-- **Serverless Compute** — You deployed Python logic using AWS Lambda to process background SQS messages and handle real-time REST API requests.
-- **API Management** — You secured your backend with API Gateway, utilizing API Keys and Usage Plans to prevent abuse.
-- **Frontend Hosting** — You deployed a lightweight Python Flask application on an EC2 instance to serve as the user interface.
+*Built as a hands-on AWS project. Part of my AWS Solutions Architect Associate (SAA-C03) preparation and cloud portfolio.*
